@@ -1,0 +1,17 @@
+.venv/
+venv/
+whereismytime/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+*.sqlite*
+.vscode/
+.DS_Store
+Thumbs.db
