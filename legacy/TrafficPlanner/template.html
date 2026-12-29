@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where Is My Time? | Commute simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f3;color:#162f37;font:15px/1.5 system-ui}main{max-width:1000px;margin:auto;padding:26px 16px}header,.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header{border-bottom:1px solid #cdd8d6;padding-bottom:18px;font-weight:750}small,.sub{color:#50666c;font-size:13px}h1{font-size:clamp(22px,4vw,36px);letter-spacing:-.04em;margin:22px 0 0}h2{font-size:17px;margin:0}section,aside,details{background:white;border:1px solid #dbe3e0;border-radius:18px;padding:22px}
+.grid{display:grid;grid-template-columns:30% 1fr;gap:16px;margin:22px 0 16px}label{display:block;margin-top:26px;font-size:14px}input{accent-color:#067764;cursor:pointer}input[type=range]{width:100%;margin:12px 0}button{background:#edf3ef;border:none;border-radius:8px;color:#14574b;cursor:pointer;padding:8px 12px;font-weight:bold}
+.hero{background:#10363e;color:white;border:none}.hero small{color:#bdd6d5}.stats{display:flex;gap:6%;margin-top:8px}.stats b{display:block;font-size:clamp(20px,3vw,32px);letter-spacing:-.04em}.mint{color:#86f2bf}svg{display:block;width:100%;margin:10px auto 0}
+.route{padding:16px 0;border-bottom:1px solid #e4eae7}.track{background:#f1f4f3;height:9px;margin-top:5px;border-radius:6px}.track div{height:100%;border-radius:6px}.tag{color:#11634e;background:#ddf2e6;border-radius:8px;padding:5px 9px;font-size:12px}details{margin-top:14px}summary{cursor:pointer;font-weight:700}p{margin-bottom:0}output{font-weight:bold;color:#036651}
+@media(max-width:700px){.grid{grid-template-columns:1fr}section,aside,details{padding:16px}.stats{gap:0;justify-content:space-between}.stats small{font-size:11px}label{margin-top:14px}.route .row{font-size:13px}}
+hr{border:0;border-top:1px solid #dce6e4;margin:22px 0}#common{margin:10px 0;font-size:14px}.hero a{color:white}svg{background:#173e48;border-radius:10px;margin-bottom:8px}.filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:15px}.filters button{background:#28505a;color:white}.filters button[aria-pressed=true]{background:white;color:#10363e}.flow{transition:stroke-width .2s}
+select,input[type=number]{padding:10px;width:100%;background:#f5f8f6;color:#133838;border:1px solid #ccdad7;border-radius:9px;font:inherit;margin-top:4px}
+label{margin-top:14px}.stats{justify-content:space-between;gap:8px}
+#example{background:#e4f5ed;color:#113d37;border-radius:12px;padding:15px;margin:12px 0}#example b{font-size:20px}
+.columns{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#slots button{flex:1;padding:10px 4px;min-width:58px}button.active{color:white;background:#067764}#log{margin-top:14px}
+#routes .row, #entries .row{padding:9px 0;border-bottom:1px solid #e2ebe7;font-size:14px}
+#routes span{flex:1;text-align:right}#routes b{width:24px}#routes .mark{background:#edf7ef}
+@media(max-width:720px){.columns{grid-template-columns:1fr;gap:0}.stats b{font-size:18px}#slots{gap:5px}}
+#bench{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:14px}
+#bench button{padding:10px 2px;font-weight:500;border:2px solid transparent}#bench button b{display:block;font-size:16px}#bench .hit{background:#cff2dc}#bench [aria-pressed=true]{border-color:#057663}
+@media(max-width:600px){#bench button{font-size:10px}#bench button b{font-size:12px}}
+</style><main>
+<header><span>◷ &nbsp; Where Is My Time?</span><span class="tag">3.1 · Simulation</span></header>
+<h1>BTM Layout → Koramangala</h1><div class="sub">Bengaluru · 9–10 AM · Modelled trips on OpenStreetMap roads</div>
+<div class="grid"><aside><div class="row"><h2>Trip preferences</h2><button id="reset">Reset</button></div>
+<label>Minimum saving per change<select id="minimum"><option value="0.5">30 seconds</option><option value="1">1 minute</option><option value="2">2 minutes</option></select></label>
+<label>Departure flexibility<select id="cost"><option value="None">Keep my time</option><option value="1">15 min early · low cost</option><option value="5">15 min early · medium cost</option><option value="15">15 min early · full cost</option></select></label>
+<small id="penalty"></small><hr><h2>Traffic assumptions</h2>
+<label>Cars in the hour<select id="n"><option>1200</option><option>1400</option><option>1600</option><option selected>1800</option><option>2000</option><option>2200</option><option>2400</option><option>2600</option><option>2800</option><option>3000</option></select></label>
+<label>Demand<select id="flat"><option value="0">Peak at 9:15</option><option value="1">Even through the hour</option></select></label>
+<label class="row" for="p">Participation <output id="pct"></output></label><input type="range" id="p" min="0" max="100" value="50" step="25">
+<label><input type="checkbox" id="work"> Outer Ring Road works</label><p class="sub">Preferences apply to all volunteers. Other drivers stay on their usual routes.</p></aside>
+<section class="hero"><h2>Average driving time</h2><div class="stats" id="stats" aria-live="polite"></div>
+<div class="filters" id="slots"></div>
+<!--MAP-->
+<small>Choose a departure above. Line width shows traffic on each segment. White sections are shared. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · ODbL</small>
+<p id="total"></p></section></div>
+<section style="margin-bottom:16px"><h2>Where do we reach 15–18%?</h2>
+<p class="sub">Net savings after departure costs, measured against independent travel on the original three routes. Select an hourly volume to compare plans. Other settings stay the same.</p>
+<div id="bench"></div><p id="insight"></p>
+<small>The five-route result uses the previous planner with the same demand. All times are estimates. Additional detours may increase distance.</small></section>
+<section><div class="row"><h2 id="trip"></h2><small>Simulated commuters</small></div>
+<label>Explore a group<select id="group"></select></label><div id="example"></div>
+<div id="routes"></div><p class="sub" id="note"></p></section>
+<section id="log"><h2>Did the trip actually help?</h2><p class="sub">Record your own journeys separately. Compare similar days, times and routes. Use observed trips only. This offline simulator is unsuitable for navigation.</p>
+<form id="diary"><div class="columns">
+<label>Usual minutes<input id="usual" type="number" required min="0.1" max="1440" step="0.1"></label>
+<label>Actual minutes<input id="actual" type="number" required min="0.1" max="1440" step="0.1"></label>
+<label>Would you do it again?<select id="again" required><option value="">Choose</option><option>Yes</option><option>No</option><option>Unsure</option></select></label></div>
+<p><button class="active">Save trip</button> <button type="button" id="csv">Export CSV</button></p></form>
+<p id="summary" aria-live="polite"></p><div id="entries"></div><small id="storage"></small></section>
+<details><summary>How the planner protects commuters</summary><p>Each 15-minute period starts with independent choices among A, B and C. The optimiser can use A–G. F and G take longer detours and may help when the main roads are crowded. Their actual speeds and suitability are unverified. It tries groups of volunteers, accounts for every shared road segment and rechecks all previous suggestions. A change must meet the selected minimum saving after the schedule cost. Anyone keeping their original trip must be no slower than before. The model assumes all selected changes happen together.</p>
+<p>Driving time excludes inconvenience. The net estimate subtracts the selected cost once per early departure. No departures move later. The peak pattern allocates 20%, 35%, 25% and 20% of cars. Even demand uses 25% each. Every period is independent and uses four times its car count as the hourly rate. Queues, signal delays, turn restrictions, real-time events and the effects of traffic carrying over are missing. No real-world savings are guaranteed.</p></details></main>
+<script>
+const cases=/*CASES*/;
+const $=id=>document.getElementById(id),clock=['9:00','9:15','9:30','9:45'],names='ABCDEFG';
+let slot=1,data,groups,cost;
+const fmt=x=>x.toFixed(2);
+const sum=(a,f)=>a.reduce((v,r)=>v+f(r),0);
+function render(){
+ const n=+$('n').value,w=+$('work').checked;
+ data=cases[[n,$('p').value,w,$('minimum').value,$('flat').value,$('cost').value].join('-')];
+ cost=Number($('cost').value)||0;
+ $('pct').value=$('p').value+'%';
+ $('penalty').textContent=cost?'Subtract '+cost+' min of inconvenience for each 15-minute shift.':'Only route changes are allowed.';
+ const rows=data.rows,old=sum(rows,r=>r[4]*r[5]),now=sum(rows,r=>r[4]*r[6]);
+ const early=sum(rows,r=>r[0]!==r[2]?r[4]:0),changed=sum(rows,r=>r[0]!==r[2]||r[1]!==r[3]?r[4]:0);
+ $('stats').innerHTML=['Usual','Planned','Driving saved'].map((s,i)=>'<div><small>'+s+'</small><b class="'+(i===2?'mint':'')+'">'+[fmt(old/n)+' min',fmt(now/n)+' min',((old-now)*100/old).toFixed(1)+'%'][i]+'</b></div>').join('');
+ $('total').textContent=changed+' drivers change their plans, including '+early+' leaving early. Net saving across all cars: '+fmt((old-now-early*cost)/60)+' driver-hours.';
+ const net=(now+early*cost)/n;
+ const pct=100*(1-net*n/old);
+ const status=pct>=18?'At or above 18%':pct>=15?'Target reached':'Below 15%';
+ $('insight').textContent=status+' · '+pct.toFixed(2)+'% net. Usual '+fmt(old/n)+' min → five routes '+fmt(data.previous)+' min → selected plan '+fmt(net)+' min per person, including schedule cost.';
+ $('bench').replaceChildren();
+ for(let v=1200;v<=3000;v+=200){
+    const sample=cases[[v,$('p').value,w,$('minimum').value,$('flat').value,$('cost').value].join('-')].rows;
+    const rating=100*(1-sum(sample,r=>r[4]*(r[6]+cost*(r[0]-r[2])))/sum(sample,r=>r[4]*r[5]));
+    const btn=document.createElement('button');
+    btn.innerHTML=v+' cars<b>'+rating.toFixed(1)+'%</b>';
+    btn.className=rating>=15?'hit':'';
+    btn.setAttribute('aria-pressed',n===v);
+    btn.onclick=()=>{$('n').value=v;render()};$('bench').append(btn);
+ }
+ $('slots').innerHTML=clock.map((c,i)=>'<button aria-pressed="'+(slot===i)+'">'+c+'<br>'+sum(data.loads[i],v=>v)+' cars</button>').join('');
+ document.querySelectorAll('#slots button').forEach((b,i)=>b.onclick=()=>{slot=i;render()});
+ $('repair').style.display=w?'':'none';
+ $('trip').textContent=clock[slot]+' AM departures';
+ groups=rows.filter(r=>r[2]===slot).sort((a,b)=>Number(b[0]!==b[2]||b[1]!==b[3])-Number(a[0]!==a[2]||a[1]!==a[3])||b[4]-a[4]);
+ $('group').innerHTML=groups.map(([s,i,d,j,k])=>'<option>'+clock[s]+' '+names[i]+' → '+clock[d]+' '+names[j]+' · '+k+' cars</option>').join('');
+ $('note').textContent='Same-time routing alone averages '+fmt(data.routeOnly)+' minutes. Counts compare the original and planned departures within this period. The hourly total stays at '+n+'.';
+ show();
+}
+function show(){
+ const [s,i,d,j,k,b,a]=groups[$('group').selectedIndex],changed=s!==d||i!==j;
+ $('example').innerHTML='<b>'+(changed?'Model plan: '+clock[d]+' AM via '+names[j]:'Keep your usual trip')+'</b><br>'+['Outer Ring Road','Maruthi Nagar Main Road','Tavarekere Main Road','20th Main Road','Tavarekere to 80 Feet Road','Bannerghatta Road · 8.27 km','Srinivagilu Main Road · 6.29 km'][j]+' · '+fmt(b)+' → '+fmt(a)+' min driving. '+(s!==d?'Leave 15 minutes earlier. ':'')+'Net saving per driver: '+Math.round(60*(b-a-cost*(s-d)))+' seconds.';
+ document.querySelectorAll('.flow').forEach(path=>{
+ const ids=path.dataset.routes.split('').map(Number),cars=sum(ids,i=>data.loads[slot][i]);
+ path.style.strokeWidth=2+11*cars/sum(data.loads[slot],v=>v);
+ path.style.opacity=ids.includes(j)?1:cars?.45:.13;
+ });
+ $('routes').innerHTML='<div class="row"><b>Via</b><span>Usual cars</span><span>Planned</span><span>Minutes</span></div>'+data.loads[slot].map((v,r)=>{
+ const t=groups.find(g=>g[3]===r);
+ return '<div class="row '+(r===j?'mark':'')+'"><b>'+names[r]+'</b><span>'+sum(data.rows,x=>x[0]===slot&&x[1]===r?x[4]:0)+'</span><span>'+v+'</span><span>'+(t?fmt(t[6]):'—')+'</span></div>';
+ }).join('');
+}
+$('group').onchange=show;
+document.querySelector('aside').oninput=render;
+$('reset').onclick=()=>{slot=1;document.querySelectorAll('aside select').forEach(s=>s.selectedIndex=s.id==='n'?3:0);$('p').value=50;$('work').checked=false;render()};
+render();
+let diary=[],key='commute.pilot.v3';
+try{const saved=JSON.parse(localStorage.getItem(key)||'[]');diary=saved.filter(r=>Array.isArray(r)&&r.length===4&&/^\d{4}-\d{2}-\d{2}$/.test(r[0])&&Number.isFinite(r[1])&&Number.isFinite(r[2])&&['Yes','No','Unsure'].includes(r[3]))}catch{}
+function log(){
+ $('summary').textContent=diary.length?diary.length+' trips · '+fmt(sum(diary,r=>r[1]-r[2])/diary.length)+' min average saving · '+diary.filter(r=>r[3]==='Yes').length+' would repeat':'No observed trips yet.';
+ $('entries').replaceChildren();
+ diary.forEach(([day,u,a,r],i)=>{
+ const line=document.createElement('div'),del=document.createElement('button');
+ line.className='row';line.textContent=day+' · '+u+' → '+a+' min · '+r;
+ del.textContent='Remove';del.onclick=()=>{diary.splice(i,1);log()};line.append(del);$('entries').prepend(line);
+ });
+ $('csv').disabled=!diary.length;
+ try{localStorage.setItem(key,JSON.stringify(diary));$('storage').textContent='Stored only in this browser. Export before moving the file or clearing browser data.'}catch{$('storage').textContent='Temporary session only. Export before closing.'}
+}
+$('diary').onsubmit=e=>{e.preventDefault();let date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'});diary.push([date,+$('usual').value,+$('actual').value,$('again').value]);e.target.reset();log()};
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['logged_date_ist,usual_minutes,actual_minutes,repeat',...diary.map(r=>r.join(','))].join('\n')],{type:'text/csv'}));a.download='observed_trips.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+log();
+</script></html>

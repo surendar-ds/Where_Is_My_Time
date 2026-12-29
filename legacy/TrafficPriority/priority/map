@@ -1,0 +1,4 @@
+<svg viewBox="0 0 500 178" role="img" aria-label="Coordinated car counts by route, schematic only">
+<g fill="none" stroke-linecap="round"><path id="r0" d="M26 89 C100 89 85 25 160 25 H340 C415 25 400 89 474 89" stroke="#85efd0"/>
+<path id="r1" d="M26 89H474" stroke="#82caff"/><path id="r2" d="M26 89 C100 89 85 153 160 153 H340 C415 153 400 89 474 89" stroke="#fbc578"/></g>
+<g fill="#fff"><circle cx="26" cy="89" r="10"/><circle cx="474" cy="89" r="10"/></g><g id="labels"></g></svg>

@@ -1,0 +1,1 @@
+The road extract is from the earlier pilot. Map data © OpenStreetMap contributors, Open Database License (ODbL) 1.0. https://www.openstreetmap.org/copyright . The included extract and generated road database are available under the same ODbL terms. The generator, capacities, synthetic traffic and model outputs do not represent official agency data.

@@ -1,0 +1,92 @@
+.hero{justify-content:flex-start}h1{font-size:clamp(23px,4vw,34px)}.grid{grid-template-columns:32% 1fr;align-items:start}
+#status{background:#204953;border-radius:14px;padding:15px;margin:12px 0 6px}
+#status strong{font-size:23px;display:block;color:#ffdc98;margin:5px 0}hr{border:0;border-top:1px solid #dee7e5;margin:16px 0}
+select{max-width:100%}#access{display:flex;gap:16px}#access label{margin-top:6px}
+#stages div{display:flex;justify-content:space-between;gap:6px;margin-top:10px}
+#stages b{white-space:nowrap}.stats{gap:16px;justify-content:space-between}.stats b{font-size:clamp(19px,3vw,28px)}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px}td,th{padding:11px 4px;border-bottom:1px solid #e2e9e5}td:first-child,th:first-child{text-align:left}.chosen{background:#fff3d9}th{font-weight:500;color:#496165}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.stats{gap:6px}table{font-size:12px}.stats small{font-size:11px}#status strong{font-size:20px}header{font-size:13px}}
+</style><main>
+<header><span>◷ &nbsp; Where Is My Time?</span><span class="tag">Emergency simulation</span></header>
+<h1>BTM Layout → Koramangala</h1>
+<div class="sub">Three hypothetical corridors · 9–10 AM · Planning exercise only. No live traffic or dispatch connection.</div>
+<div class="grid">
+<aside><div class="row"><h2>Commuters</h2><button id="reset">Reset</button></div>
+<label for="cars" class="row">People per hour <output id="num"></output></label><input id="cars" type="range" min="300" max="3000" step="100" value="2600">
+<label for="share" class="row">Participation <output id="pct"></output></label><input id="share" type="range" min="0" max="100" step="10" value="100">
+<label>Volunteers sharing a car<select id="pool"><option value="0">0% · solo drivers</option><option>10%</option><option>20%</option><option selected>30%</option><option>40%</option><option>50%</option></select></label>
+<label>Extra minutes per carpool rider<select id="pickup"><option>1</option><option selected>2</option><option>5</option><option>10</option></select></label>
+<label><input id="work" type="checkbox"> Roadwork halves A’s capacity</label>
+<hr><h2>Priority request</h2>
+<label>Responding service<select id="service"><option>Ambulance</option><option>Fire service</option><option>Police</option><option>Off</option></select></label>
+<label>Maximum extra time per commuter on average<select id="cap"><option value="0">0 seconds</option><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label>
+<label>Routes usable by this service</label><div id="access"></div>
+<small>Set assumed access separately for each service. Real clearances are unknown.</small>
+</aside>
+<section class="hero" aria-live="polite"><h2>Average trip per person</h2>
+<div class="stats" id="stats"></div>
+<div id="status"></div>
+<!--MAP-->
+<small>Line width shows cars. The dashed line marks the priority route.</small>
+<p id="effect"></p>
+<hr style="width:100%;opacity:.3;margin-bottom:6px"><h2>Where the time goes</h2><div id="stages"></div><p id="trade"></p></section></div>
+<section><h2>Traffic before and during priority</h2>
+<div class="sub">Both columns use the same number of carpool matches.</div>
+<table><thead><tr><th>Route</th><th>Cars before</th><th>Cars after</th><th>People after</th><th>Drive min</th></tr></thead><tbody id="routes"></tbody></table>
+<p id="impact"></p><small>Individual trips can get longer. Pickup time is included in the commuter average only. Empty roads show their estimated uncongested time.</small></section>
+<details><summary>How the model works and where it can fail</summary>
+<p>The independent baseline assigns solo drivers to the quickest road as they arrive. The solo optimiser minimises total driving minutes for the same people. Nonparticipants always keep their baseline routes. The carpool scenario assumes two volunteers per matched vehicle with a shared origin and destination. It adds the selected overhead to both people. Matches are assumed available, with no extra road distance.</p>
+<p>We search feasible whole-car allocations and place second passengers on the quickest eligible trips. Starting from the lowest person-time plan for that carpool level, priority finds the fastest usable route while limiting average commuter delay. If the same emergency time is achievable in several ways, the model selects the least costly split for commuters.</p>
+<p>One response vehicle is modelled as a probe of traffic conditions, with no added load or special speed. All services use the same travel-time formula. The scenario assumes drivers can be redirected before entry. It cannot clear existing queues or change signals. It excludes response preparation, intersections, incident location, turning constraints and verified vehicle access. Never use it to direct emergency vehicles.</p>
+<p>Travel time = empty-road minutes × [1 + 0.15 × (cars / reference capacity)⁴]. Empty-road times are 18, 22 and 26 minutes. Capacities are 900, 700 and 600 cars per hour. All inputs are illustrative.</p></details>
+</main>
+<script>
+const cases=/*CASES*/;
+/*ENGINE*/
+const el=id=>document.getElementById(id);
+const fmt=x=>x.toFixed(2);
+const services=['Ambulance','Fire service','Police'];
+let masks;
+function access(){
+ const service=el('service').value;
+ el('cap').disabled=service==='Off';
+ el('access').innerHTML=services.includes(service)?masks[service].map((a,i)=>'<label><input type="checkbox" data-idx="'+i+'" '+(a?'checked':'')+'> '+'ABC'[i]+'</label>').join(''):'<small>Priority is off.</small>';
+}
+function render(){
+ const n=+el('cars').value,p=+el('share').value,s=cases[[n,p,+el('work').checked].join('-')];
+ const pairs=Math.floor(n*p*parseInt(el('pool').value)/20000),pickup=+el('pickup').value;
+ const service=el('service').value,mask=masks[service]||[false,false,false];
+ const {normal:o,chosen:a}=solve(s,pairs,pickup,mask,+el('cap').value);
+ el('num').value=n;el('pct').value=p+'%';el('pickup').disabled=!pairs;
+ const original=s.before.average,percent=100*(1-a.avg/original);
+ el('stats').innerHTML=['Solo baseline','Final plan',percent>=0?'Saved':'Added'].map((t,i)=>'<div><small>'+t+'</small><b class="'+(i===2&&percent>=0?'mint':'')+'">'+[fmt(original)+' min',fmt(a.avg)+' min',Math.abs(percent).toFixed(2)+'%'][i]+'</b></div>').join('');
+ const valid=a.route>=0;
+ el('status').innerHTML=service==='Off'?'No priority request.':!valid?'No eligible route for this service. Priority is inactive.':'<small>'+service+' · Simulated driving time</small><strong>Route '+'ABC'[a.route]+' · '+fmt(a.eta)+' min</strong>'+fmt(o.eta)+' → '+fmt(a.eta)+' min · '+Math.round((o.eta-a.eta)*60)+' sec saved by priority';
+ const diverted=o.loads.reduce((v,x,i)=>v+Math.max(x-a.loads[i],0),0);
+ el('effect').textContent=(2*pairs)+' people share '+pairs+' vehicles. '+(n-pairs)+' cars carry '+n+' people. '+diverted+' cars change routes for priority.';
+ el('stages').innerHTML=['Independent solo','Optimised solo','With selected pooling','With priority'].map((t,i)=>'<div><span>'+t+'</span><b>'+fmt([original,s.after.average,o.avg,a.avg][i])+' min</b></div>').join('');
+ el('trade').textContent='Priority adds '+((a.avg-o.avg)*60).toFixed(1)+' sec per commuter on average.'+(o.avg>s.after.average+1e-7?' Sharing costs more time than solo optimisation here. Try fewer matches or a lower pickup cost.':'');
+ el('labels').innerHTML='';el('routes').innerHTML='';
+ a.loads.forEach((v,i)=>{
+ const y=25+i*64,path=el('r'+i),priority=a.route===i;
+ path.setAttribute('stroke-width',v?3+15*v/(n-pairs):1);
+ path.setAttribute('stroke-dasharray',priority?'9 7':'none');
+ el('labels').innerHTML+='<rect x="172" y="'+(y-16)+'" width="156" height="32" rx="10" fill="#09262e"/><text x="250" y="'+(y+6)+'" text-anchor="middle" font-size="17" fill="white">'+'ABC'[i]+' · '+v+' cars</text>';
+ el('routes').innerHTML+='<tr class="'+(priority?'chosen':'')+'"><td>'+'ABC'[i]+'</td><td>'+o.loads[i]+'</td><td>'+v+'</td><td>'+(v+a.seats[i])+'</td><td>'+fmt(a.times[i])+'</td></tr>';
+ });
+ const worst=Math.max(...a.times.map((t,i)=>a.loads[i]?t+(a.seats[i]?pickup:0):0));
+ el('impact').textContent='Longest planned commuter trip: '+fmt(worst)+' min. '+(p===0?'No volunteers are available for rerouting.':valid&&a.eta===o.eta?'No faster response is feasible under these settings.':'');
+}
+let frame;
+document.addEventListener('input',e=>{
+ if(e.target.id==='service')access();
+ if(e.target.dataset.idx!==undefined)masks[el('service').value][+e.target.dataset.idx]=e.target.checked;
+ cancelAnimationFrame(frame);frame=requestAnimationFrame(render);
+});
+function reset(){
+ masks=Object.fromEntries(services.map(s=>[s,[true,true,true]]));
+ document.querySelectorAll('select').forEach(s=>s.selectedIndex=Array.from(s.options).findIndex(o=>o.defaultSelected)>=0?Array.from(s.options).findIndex(o=>o.defaultSelected):0);
+ el('cars').value=2600;el('share').value=100;el('work').checked=false;access();render();
+}
+el('reset').onclick=reset;reset();
+</script></html>
